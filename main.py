@@ -4,13 +4,22 @@ from drafter import *
 
 
 @dataclass
+class Material:
+    """Store one material and its estimated cost."""
+    name: str
+    quantity: float
+    unit: str
+    price_per_unit: float
+
+
+@dataclass
 class Project:
     """Store the information for one civil engineering project."""
     name: str
     project_type: str
     location: str
     budget: float
-    materials: list["Material"]
+    materials: list[Material]
     completed: bool
 
 
@@ -23,15 +32,6 @@ class State:
     total_budget: float
     page: str
     message: str
-
-
-@dataclass
-class Material:
-    """Store one material and its estimated cost."""
-    name: str
-    quantity: float
-    unit: str
-    price_per_unit: float
 
 
 def concrete_volume(length: float, width: float,
@@ -77,7 +77,21 @@ def find_project(projects: list[Project],
     return Project("", "", "", 0.0, [], False)
 
 
-# Tests for the helper functions.
+def navigation_buttons():
+    """Return the main navigation buttons used across the website."""
+    return [
+        Header("Main Navigation"),
+        Button("Dashboard", "index"),
+        Button("Create Project", "create_project"),
+        Button("Calculate Materials", "calculate_materials"),
+        Button("All Projects", "projects"),
+        Button("Concrete Calculator", "material_calculator"),
+        Button("Cost Estimator", "cost_estimator"),
+        Button("Engineering Resources", "resources")
+    ]
+
+
+
 assert_equal(concrete_volume(20, 15, 0.5), 150)
 assert_equal(cubic_yards(27), 1)
 assert_equal(material_cost(5.5, 120), 660)
@@ -94,6 +108,7 @@ assert_equal(find_project([
 ], "Road").budget, 1000.0)
 
 
+
 @route
 def index(state: State) -> Page:
     """Show the homepage and project dashboard."""
@@ -101,24 +116,25 @@ def index(state: State) -> Page:
     return Page(state, [
         Header("Civil Engineering Project Hub"),
         Text("Plan and organize small construction and infrastructure projects."),
-
         Header("Welcome"),
         Text("Enter your name to personalize the dashboard:"),
         TextBox("username", state.username),
         Button("Save Name", "save_username"),
         Text(state.message),
-
         Header("Project Overview"),
         Text("Welcome, " + state.username + "!"),
         Text("Number of projects: " + str(len(state.projects))),
         Text("Combined project budget: $" +
              str(round(state.total_budget, 2))),
-
-        Header("What would you like to do?"),
-        Text("Choose one of the buttons below to open a tool or page."),
+        Header("How to Use This Website"),
+        Text("1. Create a project with its name, type, location, and budget."),
+        Text("2. Open Calculate Materials and choose the materials you need."),
+        Text("3. Review the project details to see the estimated cost and budget status."),
+        Header("Choose a Tool"),
+        Text("Use the buttons below to open a page."),
         Button("Create a New Project", "create_project"),
-        Button("View All Projects", "projects"),
         Button("Calculate Materials", "calculate_materials"),
+        Button("View All Projects", "projects"),
         Button("Concrete Volume Calculator", "material_calculator"),
         Button("Material Cost Estimator", "cost_estimator"),
         Button("Civil Engineering Resources", "resources")
@@ -142,7 +158,9 @@ def create_project(state: State) -> Page:
     state.page = "Create Project"
     return Page(state, [
         Header("Create a Project"),
-        Text("Fill in the project details below."),
+        Text("Step 1 of 2: Enter the basic information for your project."),
+        Text("After creating the project, go to Calculate Materials to add materials."),
+        Header("Project Information"),
         Text("Project name:"),
         TextBox("name"),
         Text("Project type:"),
@@ -155,7 +173,7 @@ def create_project(state: State) -> Page:
         TextBox("budget", "0", "number"),
         Button("Create Project", "add_project"),
         Text(state.message),
-        Button("Back to Dashboard", "index")
+        *navigation_buttons()
     ])
 
 
@@ -166,11 +184,9 @@ def add_project(state: State, name: str, project_type: str,
     if name.strip() == "":
         state.message = "Project name cannot be empty."
         return create_project(state)
-
     if location.strip() == "":
         state.message = "Please enter a project location."
         return create_project(state)
-
     if budget < 0:
         state.message = "The budget cannot be negative."
         return create_project(state)
@@ -179,7 +195,7 @@ def add_project(state: State, name: str, project_type: str,
     state.projects.append(new_project)
     state.total_budget = update_total_budget(state.projects)
     state.current_project = name
-    state.message = "Project created. You can add materials on the Calculate Materials page."
+    state.message = "Project created. Next, open Calculate Materials to add materials."
     return project_details(state, name)
 
 
@@ -191,9 +207,9 @@ def calculate_materials(state: State) -> Page:
     if len(state.projects) == 0:
         return Page(state, [
             Header("Calculate Materials"),
-            Text("Create a project before adding materials."),
+            Text("You need to create a project before adding materials."),
             Button("Create a Project", "create_project"),
-            Button("Dashboard", "index")
+            *navigation_buttons()
         ])
 
     project_names = []
@@ -202,11 +218,11 @@ def calculate_materials(state: State) -> Page:
 
     return Page(state, [
         Header("Calculate Materials"),
-        Text("Choose the project you want to add materials to."),
-        Text("Project:"),
+        Text("Step 2 of 2: Select a project, check the materials you need, and enter quantities."),
+        Text("The estimated prices below are sample values for this class project."),
+        Header("1. Choose Your Project"),
         SelectBox("project_name", project_names),
-        Text("Check each material you need and enter its quantity."),
-        Header("Available Materials and Estimated Prices"),
+        Header("2. Select Materials"),
         Text("Concrete - $150 per cubic yard"),
         CheckBox("concrete"),
         Text("Concrete quantity (cubic yards):"),
@@ -241,21 +257,21 @@ def calculate_materials(state: State) -> Page:
         TextBox("sand_quantity", "1", "number"),
         Button("Save Selected Materials", "save_materials"),
         Text(state.message),
-        Button("View All Projects", "projects"),
-        Button("Dashboard", "index")
+        Text("After saving, the Project Details page will show each material cost and the budget comparison."),
+        *navigation_buttons()
     ])
 
 
 @route
 def save_materials(state: State, project_name: str,
-                  concrete: bool, concrete_quantity: float,
-                  rebar: bool, rebar_quantity: float,
-                  asphalt: bool, asphalt_quantity: float,
-                  gravel: bool, gravel_quantity: float,
-                  steel_beams: bool, steel_quantity: float,
-                  lumber: bool, lumber_quantity: float,
-                  pvc_pipe: bool, pipe_quantity: float,
-                  sand: bool, sand_quantity: float) -> Page:
+                   concrete: bool, concrete_quantity: float,
+                   rebar: bool, rebar_quantity: float,
+                   asphalt: bool, asphalt_quantity: float,
+                   gravel: bool, gravel_quantity: float,
+                   steel_beams: bool, steel_quantity: float,
+                   lumber: bool, lumber_quantity: float,
+                   pvc_pipe: bool, pipe_quantity: float,
+                   sand: bool, sand_quantity: float) -> Page:
     """Save checked materials and their quantities to the project."""
     project = find_project(state.projects, project_name)
     if project.name == "":
@@ -296,42 +312,37 @@ def save_materials(state: State, project_name: str,
 def projects(state: State) -> Page:
     """Display all saved projects."""
     state.page = "All Projects"
-
     contents = [
         Header("All Projects"),
-        Text("Select a project to see its materials and budget estimate."),
+        Text("Select a project to see its materials, estimated costs, and budget status."),
         Header("Saved Project List")
     ]
 
     if len(state.projects) == 0:
         contents.append(Text("No projects have been added yet."))
+        contents.append(Button("Create Your First Project", "create_project"))
     else:
         for project in state.projects:
             if project.completed:
                 status = "Completed"
             else:
                 status = "In Progress"
-
             contents.append(Header(project.name))
             contents.append(Text("Type: " + project.project_type))
             contents.append(Text("Location: " + project.location))
-            contents.append(Text(
-                "Budget: $" + str(round(project.budget, 2))
-            ))
+            contents.append(Text("Budget: $" + str(round(project.budget, 2))))
             contents.append(Text(
                 "Material estimate: $" +
                 str(round(total_material_cost(project.materials), 2))
             ))
             contents.append(Text("Status: " + status))
             contents.append(Button(
-                "View Project: " + project.name,
+                "View Project Details: " + project.name,
                 "project_details",
                 arguments={"project_name": project.name}
             ))
 
-    contents.append(Button("Calculate Materials", "calculate_materials"))
-    contents.append(Button("Create Another Project", "create_project"))
-    contents.append(Button("Back to Dashboard", "index"))
+    contents.extend(navigation_buttons())
     return Page(state, contents)
 
 
@@ -340,27 +351,24 @@ def project_details(state: State, project_name: str) -> Page:
     """Show project materials, costs, and budget comparison."""
     state.page = "Project Details"
     project = find_project(state.projects, project_name)
-
     if project.name == "":
         state.message = "That project could not be found."
         return projects(state)
 
     state.current_project = project.name
     material_total = total_material_cost(project.materials)
-
     contents = [
         Header("Project Details"),
         Header(project.name),
-        Text("Type: " + project.project_type),
+        Text("Project type: " + project.project_type),
         Text("Location: " + project.location),
         Text("Project budget: $" + str(round(project.budget, 2))),
         Header("Materials Needed and Estimated Costs")
     ]
 
     if len(project.materials) == 0:
-        contents.append(Text(
-            "No materials have been entered for this project yet."
-        ))
+        contents.append(Text("No materials have been entered for this project yet."))
+        contents.append(Text("Use Calculate Materials to select materials and quantities."))
     else:
         for material in project.materials:
             item_total = material_cost(
@@ -385,21 +393,15 @@ def project_details(state: State, project_name: str) -> Page:
     ))
 
     if len(project.materials) == 0:
-        contents.append(Text(
-            "Enter materials to see whether the project is within budget."
-        ))
+        contents.append(Text("Enter materials to see whether the project is within budget."))
     elif material_total <= project.budget:
         remaining = project.budget - material_total
-        contents.append(Text("Budget status: WITHIN BUDGET"))
-        contents.append(Text(
-            "Remaining budget: $" + str(round(remaining, 2))
-        ))
+        contents.append(Header("WITHIN BUDGET"))
+        contents.append(Text("Remaining budget: $" + str(round(remaining, 2))))
     else:
         over_budget = material_total - project.budget
-        contents.append(Text("Budget status: OVER BUDGET"))
-        contents.append(Text(
-            "Amount over budget: $" + str(round(over_budget, 2))
-        ))
+        contents.append(Header("OVER BUDGET"))
+        contents.append(Text("Amount over budget: $" + str(round(over_budget, 2))))
 
     if project.completed:
         contents.append(Text("Project status: Completed"))
@@ -413,9 +415,7 @@ def project_details(state: State, project_name: str) -> Page:
 
     contents.append(Text(state.message))
     contents.append(Button("Calculate / Edit Materials", "calculate_materials"))
-    contents.append(Button("All Projects", "projects"))
-    contents.append(Button("Create Another Project", "create_project"))
-    contents.append(Button("Dashboard", "index"))
+    contents.extend(navigation_buttons())
     return Page(state, contents)
 
 
@@ -426,7 +426,6 @@ def material_calculator(state: State) -> Page:
     return Page(state, [
         Header("Concrete Material Calculator"),
         Text("Estimate the concrete needed for a rectangular slab."),
-
         Header("Enter Dimensions"),
         Text("Enter all dimensions in feet."),
         Text("Length:"),
@@ -435,12 +434,11 @@ def material_calculator(state: State) -> Page:
         TextBox("width", 15, "number"),
         Text("Thickness:"),
         TextBox("thickness", 0.5, "number"),
-
         Button("Calculate Concrete", "calculate_concrete"),
         Text(state.message),
         Text("Formula: length x width x thickness."),
-        Button("Dashboard", "index"),
-        Button("All Projects", "projects")
+        Text("The result is shown in cubic feet and cubic yards."),
+        *navigation_buttons()
     ])
 
 
@@ -469,16 +467,14 @@ def cost_estimator(state: State) -> Page:
     return Page(state, [
         Header("Material Cost Estimator"),
         Text("Estimate the cost of any material, not just concrete."),
-        Header("Cost Information"),
-        Text("Enter the material quantity and price per unit."),
+        Header("Enter Cost Information"),
         Text("Quantity:"),
         TextBox("quantity", 5, "number"),
         Text("Price per unit in dollars:"),
         TextBox("price_per_unit", 100, "number"),
         Button("Estimate Cost", "calculate_cost"),
         Text(state.message),
-        Button("Dashboard", "index"),
-        Button("All Projects", "projects")
+        *navigation_buttons()
     ])
 
 
@@ -503,27 +499,16 @@ def resources(state: State) -> Page:
     return Page(state, [
         Header("Civil Engineering Resources"),
         Text("Explore short introductions to common civil engineering areas."),
-
         Header("Roads"),
-        Text("Road projects involve pavement layers, grading, drainage, "
-             "traffic needs, and material selection."),
-
+        Text("Road projects involve pavement layers, grading, drainage, traffic needs, and material selection."),
         Header("Bridges"),
-        Text("Bridge projects require engineers to consider loads, spans, "
-             "structural members, foundations, and safety."),
-
+        Text("Bridge projects require engineers to consider loads, spans, structural members, foundations, and safety."),
         Header("Foundations"),
-        Text("Foundations transfer building loads into the ground. Soil "
-             "conditions and structural loads affect foundation design."),
-
+        Text("Foundations transfer building loads into the ground. Soil conditions and structural loads affect foundation design."),
         Header("Stormwater and Drainage"),
-        Text("Drainage systems move runoff away from roads and buildings. "
-             "Engineers consider rainfall, runoff, slopes, and pipe capacity."),
-
-        Text("These descriptions are introductory and are not engineering "
-             "design guidance."),
-        Button("Dashboard", "index"),
-        Button("All Projects", "projects")
+        Text("Drainage systems move runoff away from roads and buildings. Engineers consider rainfall, runoff, slopes, and pipe capacity."),
+        Text("These descriptions are introductory and are not engineering design guidance."),
+        *navigation_buttons()
     ])
 
 
@@ -531,7 +516,6 @@ def resources(state: State) -> Page:
 def complete_project(state: State, project_name: str) -> Page:
     """Mark the selected project as completed."""
     found = False
-
     for project in state.projects:
         if project.name == project_name:
             project.completed = True
@@ -546,6 +530,75 @@ def complete_project(state: State, project_name: str) -> Page:
     return project_details(state, project_name)
 
 
+
+set_website_style("simple")
+
+add_website_css("""
+#drafter-body-- {
+    max-width: 1050px;
+    margin: 24px auto;
+    padding: 28px;
+    background-color: #f4f7f6;
+    color: #24343b;
+    font-family: Arial, sans-serif;
+    line-height: 1.55;
+}
+
+#drafter-body-- h1 {
+    color: #173f4f;
+    font-size: 2.1em;
+    margin-top: 18px;
+    margin-bottom: 12px;
+    border-bottom: 3px solid #d5a64a;
+    padding-bottom: 10px;
+}
+
+#drafter-body-- h2 {
+    color: #245b68;
+    font-size: 1.35em;
+    margin-top: 24px;
+    margin-bottom: 10px;
+}
+
+#drafter-body-- p {
+    margin-top: 8px;
+    margin-bottom: 12px;
+}
+
+#drafter-body-- button {
+    display: inline-block;
+    background: #1f5968;
+    color: white;
+    border: 1px solid #174653;
+    border-radius: 7px;
+    padding: 10px 16px;
+    margin: 7px 8px 7px 0;
+    font-size: 1em;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#drafter-body-- button:hover {
+    background: #174653;
+}
+
+#drafter-body-- input,
+#drafter-body-- select {
+    border: 1px solid #9aadb1;
+    border-radius: 5px;
+    padding: 9px;
+    margin-top: 4px;
+    margin-bottom: 12px;
+    max-width: 100%;
+}
+
+#drafter-body-- hr {
+    border: 0;
+    border-top: 1px solid #d5dedf;
+    margin: 22px 0;
+}
+""")
+
 hide_debug_information()
 set_website_title("Civil Engineering Project Hub")
 
@@ -553,8 +606,9 @@ set_site_information(
     author="Treyvon Shaffer",
     description="A tool for organizing basic construction projects and estimates.",
     sources="Drafter documentation and CISC108 class materials.",
-    planning=["Copy of CSI Final Project 1_Design.docx"],
+    planning=["Copy of CS1 Final Project 1_ Design.docx"],
     links=[]
 )
 
 start_server(State("", [], "", 0.0, "Dashboard", ""))
+
